@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothDevice
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.widget.Button
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -17,6 +18,7 @@ import androidx.recyclerview.widget.RecyclerView
 class MainActivity : AppCompatActivity() {
 
     private lateinit var recyclerView: RecyclerView
+    private lateinit var btnBuscar: Button
     private lateinit var deviceAdapter: DeviceAdapter
     private val dataset = mutableListOf<BluetoothDevice>()
 
@@ -27,6 +29,8 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         recyclerView = findViewById(R.id.recyclerView)
+        btnBuscar = findViewById(R.id.btnBuscar)
+
         recyclerView.layoutManager = LinearLayoutManager(this)
 
         deviceAdapter = DeviceAdapter(
@@ -37,7 +41,17 @@ class MainActivity : AppCompatActivity() {
         )
         recyclerView.adapter = deviceAdapter
 
-        requestBluetoothPermissionAndUpdate()
+        btnBuscar.setOnClickListener {
+            buscarDispositivos()
+        }
+    }
+
+    private fun buscarDispositivos() {
+        if (!hasBluetoothPermissions()) {
+            requestBluetoothPermissionAndUpdate()
+        } else {
+            updatePairedDevices()
+        }
     }
 
     private fun requestBluetoothPermissionAndUpdate() {
@@ -73,12 +87,6 @@ class MainActivity : AppCompatActivity() {
     private fun updatePairedDevices() {
         dataset.clear()
 
-        // Verificar permisos ANTES de obtener el adaptador
-        if (!hasBluetoothPermissions()) {
-            Toast.makeText(this, "Se requieren permisos de Bluetooth", Toast.LENGTH_SHORT).show()
-            return
-        }
-
         val bluetoothAdapter = try {
             BluetoothAdapter.getDefaultAdapter()
         } catch (e: Exception) {
@@ -95,7 +103,6 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        // Acceder a bondedDevices solo si tenemos permisos
         val bondedDevices = bluetoothAdapter.bondedDevices
 
         if (bondedDevices.isEmpty()) {
@@ -103,11 +110,12 @@ class MainActivity : AppCompatActivity() {
         } else {
             dataset.addAll(bondedDevices)
             deviceAdapter.notifyDataSetChanged()
+            Toast.makeText(this, "Encontrados: ${bondedDevices.size} dispositivos", Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun showDeviceDetailsDialog(device: BluetoothDevice) {
-        // Verificar permisos antes de acceder a las propiedades del dispositivo
+        // Verificar permisos primero
         if (!hasBluetoothPermissions()) {
             Toast.makeText(this, "Permisos de Bluetooth requeridos", Toast.LENGTH_SHORT).show()
             return
@@ -196,25 +204,6 @@ class MainActivity : AppCompatActivity() {
             }
         } catch (e: SecurityException) {
             false
-        }
-    }
-
-    // Función alternativa para Android 12+ que usa el nuevo método
-    @Suppress("DEPRECATION")
-    private fun getBluetoothAdapterSafely(): BluetoothAdapter? {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            try {
-                val bluetoothManager = getSystemService(BluetoothAdapter::class.java)
-                bluetoothManager
-            } catch (e: Exception) {
-                null
-            }
-        } else {
-            try {
-                BluetoothAdapter.getDefaultAdapter()
-            } catch (e: Exception) {
-                null
-            }
         }
     }
 }
